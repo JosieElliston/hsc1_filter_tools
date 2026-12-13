@@ -1,9 +1,10 @@
 from __future__ import annotations
+
 import dataclasses
 import functools
 import itertools
-from typing import Iterable, Sequence
 import sys
+from collections.abc import Iterable
 
 
 @dataclasses.dataclass(frozen=True)
@@ -24,8 +25,8 @@ class Filter:
     def __post_init__(self):
         assert self.s == Filter._from_int(self.to_int())
 
-    def __inv__(self) -> Filter:
-        return Filter.from_int(~self.to_int())
+    def __invert__(self) -> Filter:
+        return EVERYTHING - self
 
     def __and__(self, other: Filter) -> Filter:
         return Filter.from_int(self.to_int() & other.to_int())
@@ -37,7 +38,7 @@ class Filter:
     #     return Filter.from_int(self.to_int() | other.to_int())
 
     def __sub__(self, other: Filter) -> Filter:
-        return Filter.from_int(self.to_int() & ~other.to_int())
+        return Filter.from_int(self.to_int() ^ (self.to_int() & other.to_int()))
 
     @staticmethod
     def union(filters: Iterable[Filter]) -> Filter:
@@ -66,6 +67,7 @@ def print_sequence(seq: Iterable[tuple[str, Filter]]) -> None:
     write_sequence(sys.stdout, seq)
 
 
+# alias: EMPTY
 NOTHING = Filter("00000000000000000000")
 EVERYTHING = Filter("ffffffffffffffffffff")
 
@@ -201,22 +203,55 @@ def ll() -> list[tuple[str, Filter]]:
     ]
 
 
-with open("temp.yaml", "w") as f:
-    write_sequence(
-        f,
-        [*cfop_f2l_a_4(), *cfop_f2l_b(), *ll()],
-    )
+def roux_left_or_right_pure_triplets(left_or_right: str) -> list[tuple[str, Filter]]:
+    """left-mid is done with triplets"""
+    assert left_or_right
+    if left_or_right == "left":
+        SIDE = cells["L"] - cells["I"]
+    elif left_or_right == "right":
+        SIDE = cells["R"] - cells["I"]
+    else:
+        raise ValueError
+    MID = SIDE - cells["F"] - cells["B"]
+    BACK = SIDE - cells["F"]
+    ret = []
+    ret.append((left_or_right + " cross", MID - cells["O"]))
+    ret.append((left_or_right + " mid", MID))
+    ret.append((left_or_right + " Ba", MID | (SIDE & cells["B"] - cells["O"])))
+    ret.append((left_or_right + " Bb", BACK))
+    ret.append((left_or_right + " Fa", BACK | (SIDE & cells["F"] - cells["O"])))
+    ret.append((left_or_right + " Fb", SIDE))
+    return ret
 
-# with open("temp.yaml", "w") as f:
-#     write_sequence(
-#         f,
-#         [
-#             *(("cell-" + name, filter) for name, filter in cells.items()),
-#             *(("center-" + name, filter) for name, filter in centers.items()),
-#             *(("ridge-" + name, filter) for name, filter in ridges.items()),
-#             *(("edge-" + name, filter) for name, filter in edges.items()),
-#             *(("corner-" + name, filter) for name, filter in corners.items()),
-#             *(("pairs_a-" + name, filter) for name, filter in pairs_a.items()),
-#             *(("pairs_b-" + name, filter) for name, filter in pairs_b.items()),
-#         ],
-#     )
+
+if __name__ == "__main__":
+    with open("temp.yaml", "w") as f:
+        write_sequence(
+            f,
+            [
+                ("centers", Filter.union(centers.values())),
+                *roux_left_or_right_pure_triplets("left"),
+                *roux_left_or_right_pure_triplets("right"),
+                ("ll", cells["I"] | (EVERYTHING - cells["L"] - cells["R"])),
+            ],
+        )
+
+    # with open("temp.yaml", "w") as f:
+    #     write_sequence(
+    #         f,
+    #         [*cfop_f2l_a_4(), *cfop_f2l_b(), *ll()],
+    #     )
+
+    # with open("temp.yaml", "w") as f:
+    #     write_sequence(
+    #         f,
+    #         [
+    #             *(("cell-" + name, filter) for name, filter in cells.items()),
+    #             *(("center-" + name, filter) for name, filter in centers.items()),
+    #             *(("ridge-" + name, filter) for name, filter in ridges.items()),
+    #             *(("edge-" + name, filter) for name, filter in edges.items()),
+    #             *(("corner-" + name, filter) for name, filter in corners.items()),
+    #             *(("pairs_a-" + name, filter) for name, filter in pairs_a.items()),
+    #             *(("pairs_b-" + name, filter) for name, filter in pairs_b.items()),
+    #         ],
+    #     )
